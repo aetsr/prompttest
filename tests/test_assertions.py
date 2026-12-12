@@ -90,6 +90,17 @@ def test_starts_and_ends_with():
     _fail("ends_with", "there it is", "there")
 
 
+def test_line_bounds():
+    _ok("min_lines", "one\ntwo", 2)
+    _fail("min_lines", "one", 2, match="at least 2")
+    _ok("max_lines", "one\ntwo", 2)
+    _fail("max_lines", "one\ntwo\nthree", 2, match="at most 2")
+    _ok("max_lines", "", 0)
+    _fail("min_lines", "one", -1, match="non-negative")
+    _fail("max_lines", "one", True, match="non-negative")
+    _fail("min_lines", "one", 1.5, match="non-negative")
+
+
 def test_length_and_word_counts():
     _ok("min_chars", "abcd", 4)
     _fail("min_chars", "ab", 4, match="at least 4")
