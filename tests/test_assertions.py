@@ -40,6 +40,43 @@ def test_contains_all_and_any():
     _fail("contains_any", "alpha", ["z", "q"], match="one of")
 
 
+def test_contains_count():
+    _ok("contains_count", "- a\n- b\n- c", {"value": "- ", "min": 3})
+    _fail("contains_count", "- a", {"value": "- ", "min": 3}, match="at least 3")
+    _ok("contains_count", "all done", {"value": "TODO", "max": 0})
+    _fail(
+        "contains_count", "TODO TODO", {"value": "TODO", "max": 0}, match="at most 0"
+    )
+    _ok("contains_count", "one error", {"value": "error", "exactly": 1})
+    _fail(
+        "contains_count",
+        "error error",
+        {"value": "error", "exactly": 1},
+        match="exactly 1",
+    )
+    _ok("contains_count", "xx", {"value": "x", "min": 1, "max": 3})
+    _fail("contains_count", "xxxx", {"value": "x", "min": 1, "max": 3})
+    # Counting is case-sensitive and non-overlapping.
+    _ok("contains_count", "aaa", {"value": "aa", "exactly": 1})
+    _ok("contains_count", "Error error", {"value": "error", "exactly": 1})
+
+
+def test_contains_count_rejects_bad_arguments():
+    _fail("contains_count", "x", {"min": 1}, match="non-empty 'value'")
+    _fail("contains_count", "x", {"value": "", "min": 1}, match="non-empty 'value'")
+    _fail("contains_count", "x", {"value": "x"}, match="at least one of")
+    _fail(
+        "contains_count",
+        "x",
+        {"value": "x", "exactly": 1, "min": 1},
+        match="cannot be combined",
+    )
+    _fail("contains_count", "x", {"value": "x", "min": True}, match="non-negative")
+    _fail("contains_count", "x", {"value": "x", "max": 1.5}, match="non-negative")
+    _fail("contains_count", "x", {"value": "x", "exactly": -1}, match="non-negative")
+    _fail("contains_count", "x", "x", match="expects a mapping")
+
+
 def test_regex_and_invalid_regex():
     _ok("regex", "error: boom", r"error:\s+\w+")
     _fail("regex", "ok", r"^error", match="did not match")
