@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from collections.abc import Callable
@@ -164,6 +165,72 @@ def _contains_any(output: str, value: Any) -> AssertionResult:
     )
 
 
+def _contains_count(output: str, value: Any) -> AssertionResult:
+    if not isinstance(value, dict):
+        return AssertionResult(
+            "contains_count",
+            False,
+            "contains_count expects a mapping like {value: '- ', min: 3}",
+        )
+    unknown = sorted(set(value) - {"value", "min", "max", "exactly"}, key=str)
+    if unknown:
+        shown = ", ".join(str(key) for key in unknown)
+        return AssertionResult(
+            "contains_count", False, f"contains_count got unknown key(s): {shown}"
+        )
+    needle = value.get("value")
+    if not isinstance(needle, str) or not needle:
+        return AssertionResult(
+            "contains_count", False, "contains_count expects a non-empty 'value' string"
+        )
+    bounds = {key: value[key] for key in ("min", "max", "exactly") if key in value}
+    if not bounds:
+        return AssertionResult(
+            "contains_count",
+            False,
+            "contains_count expects at least one of 'min', 'max' or 'exactly'",
+        )
+    if "exactly" in bounds and len(bounds) > 1:
+        return AssertionResult(
+            "contains_count",
+            False,
+            "contains_count 'exactly' cannot be combined with 'min' or 'max'",
+        )
+    for key, bound in bounds.items():
+        if isinstance(bound, bool) or not isinstance(bound, int) or bound < 0:
+            return AssertionResult(
+                "contains_count",
+                False,
+                f"contains_count '{key}' expects a non-negative integer",
+            )
+    if "min" in bounds and "max" in bounds and bounds["min"] > bounds["max"]:
+        return AssertionResult(
+            "contains_count", False, "contains_count 'min' must not exceed 'max'"
+        )
+    count = output.count(needle)
+    if "exactly" in bounds:
+        expected = f"exactly {bounds['exactly']}"
+        passed = count == bounds["exactly"]
+    elif "min" in bounds and "max" in bounds:
+        expected = f"between {bounds['min']} and {bounds['max']}"
+        passed = bounds["min"] <= count <= bounds["max"]
+    elif "min" in bounds:
+        expected = f"at least {bounds['min']}"
+        passed = count >= bounds["min"]
+    else:
+        expected = f"at most {bounds['max']}"
+        passed = count <= bounds["max"]
+    if passed:
+        return AssertionResult(
+            "contains_count", True, f"found {needle!r} {count} time(s)"
+        )
+    return AssertionResult(
+        "contains_count",
+        False,
+        f"expected {needle!r} {expected} time(s), found {count}",
+    )
+
+
 def _regex(output: str, value: Any) -> AssertionResult:
     pattern = _as_str(value)
     try:
@@ -226,6 +293,42 @@ def _equals_ignore_case(output: str, value: Any) -> AssertionResult:
         "equals_ignore_case",
         False,
         f"expected {expected!r} (ignore case), got {actual!r}",
+    )
+
+
+def _similar_to(output: str, value: Any) -> AssertionResult:
+    if not isinstance(value, dict) or "text" not in value:
+        return AssertionResult(
+            "similar_to",
+            False,
+            "similar_to expects a mapping with `text` (and optional `min_ratio`), "
+            "e.g. `{text: 'hello world', min_ratio: 0.8}`",
+        )
+    min_ratio = value.get("min_ratio", 0.8)
+    if (
+        isinstance(min_ratio, bool)
+        or not isinstance(min_ratio, (int, float))
+        or not (0.0 <= float(min_ratio) <= 1.0)
+    ):
+        return AssertionResult(
+            "similar_to",
+            False,
+            f"min_ratio must be a number between 0 and 1, got {min_ratio!r}",
+        )
+    expected = _as_str(value["text"]).strip()
+    actual = output.strip()
+    ratio = difflib.SequenceMatcher(None, actual, expected).ratio()
+    threshold = float(min_ratio)
+    if ratio >= threshold:
+        return AssertionResult(
+            "similar_to",
+            True,
+            f"similarity {ratio:.2f} >= {threshold:.2f}",
+        )
+    return AssertionResult(
+        "similar_to",
+        False,
+        f"similarity {ratio:.2f} < {threshold:.2f} for output: {_preview(actual)!r}",
     )
 
 
@@ -308,6 +411,53 @@ def _max_words(output: str, value: Any) -> AssertionResult:
         "max_words",
         False,
         f"output has {count} word(s); expected at most {maximum}",
+    )
+
+
+def _min_lines(output: str, value: Any) -> AssertionResult:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return AssertionResult(
+            "min_lines", False, "min_lines expects a non-negative integer"
+        )
+    count = len(output.splitlines())
+    if count >= value:
+        return AssertionResult("min_lines", True, f"output has {count} line(s)")
+    return AssertionResult(
+        "min_lines",
+        False,
+        f"output has {count} line(s); expected at least {value}",
+    )
+
+
+def _max_lines(output: str, value: Any) -> AssertionResult:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return AssertionResult(
+            "max_lines", False, "max_lines expects a non-negative integer"
+        )
+    count = len(output.splitlines())
+    if count <= value:
+        return AssertionResult("max_lines", True, f"output has {count} line(s)")
+    return AssertionResult(
+        "max_lines",
+        False,
+        f"output has {count} line(s); expected at most {value}",
+    )
+
+
+def _max_line_length(output: str, value: Any) -> AssertionResult:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return AssertionResult(
+            "max_line_length", False, "max_line_length expects a non-negative integer"
+        )
+    for number, line in enumerate(output.splitlines(), start=1):
+        if len(line) > value:
+            return AssertionResult(
+                "max_line_length",
+                False,
+                f"line {number} has {len(line)} characters; expected at most {value}",
+            )
+    return AssertionResult(
+        "max_line_length", True, f"every line has at most {value} character(s)"
     )
 
 
@@ -408,7 +558,7 @@ def _json_has(output: str, value: Any) -> AssertionResult:
     mismatches = [
         key
         for key, expected in value.items()
-        if key in parsed and parsed[key] != expected
+        if key in parsed and not _json_equal(parsed[key], expected)
     ]
     if missing or mismatches:
         parts: list[str] = []
@@ -607,17 +757,22 @@ _ASSERTIONS: dict[str, Callable[[str, Any], AssertionResult]] = {
     "not_contains": _not_contains,
     "contains_all": _contains_all,
     "contains_any": _contains_any,
+    "contains_count": _contains_count,
     "regex": _regex,
     "not_regex": _not_regex,
     "equals": _equals,
     "equals_exact": _equals_exact,
     "equals_ignore_case": _equals_ignore_case,
+    "similar_to": _similar_to,
     "starts_with": _starts_with,
     "ends_with": _ends_with,
     "min_chars": _min_chars,
     "max_chars": _max_chars,
     "min_words": _min_words,
     "max_words": _max_words,
+    "min_lines": _min_lines,
+    "max_lines": _max_lines,
+    "max_line_length": _max_line_length,
     "not_empty": _not_empty,
     "one_of": _one_of,
     "is_json": _is_json,

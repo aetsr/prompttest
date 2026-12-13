@@ -235,14 +235,18 @@ Each item in `expect` is a mapping of assertion name to value. You can put sever
 | `not_contains` | the string does not appear |
 | `contains_all` | every string in the list appears |
 | `contains_any` | at least one string in the list appears |
+| `contains_count` | substring count within bounds, e.g. `contains_count: {value: "- ", min: 3}` (also `max` / `exactly`) |
 | `regex` | the pattern matches (multiline) |
 | `not_regex` | the pattern does not match (multiline) |
 | `equals` | the output equals the value, ignoring leading and trailing whitespace |
 | `equals_exact` | the output equals the value with no stripping |
 | `equals_ignore_case` | like `equals`, case-insensitive |
+| `similar_to` | SequenceMatcher similarity ratio against `text` meets `min_ratio` (default `0.8`) |
 | `starts_with` / `ends_with` | the output starts or ends with the value (leading/trailing whitespace allowed) |
 | `min_chars` / `max_chars` | character-length bounds |
 | `min_words` / `max_words` | whitespace-separated word-count bounds |
+| `min_lines` / `max_lines` | line-count bounds (counted with `splitlines`) |
+| `max_line_length` | longest line bound, e.g. `max_line_length: 72` for commit messages and help text |
 | `not_empty` | `true` requires a non-empty stripped output; `false` requires empty |
 | `one_of` | the stripped output is exactly one of the listed strings |
 | `is_json` | the output (or a fenced `json` code block) is valid JSON |

@@ -40,6 +40,43 @@ def test_contains_all_and_any():
     _fail("contains_any", "alpha", ["z", "q"], match="one of")
 
 
+def test_contains_count():
+    _ok("contains_count", "- a\n- b\n- c", {"value": "- ", "min": 3})
+    _fail("contains_count", "- a", {"value": "- ", "min": 3}, match="at least 3")
+    _ok("contains_count", "all done", {"value": "TODO", "max": 0})
+    _fail(
+        "contains_count", "TODO TODO", {"value": "TODO", "max": 0}, match="at most 0"
+    )
+    _ok("contains_count", "one error", {"value": "error", "exactly": 1})
+    _fail(
+        "contains_count",
+        "error error",
+        {"value": "error", "exactly": 1},
+        match="exactly 1",
+    )
+    _ok("contains_count", "xx", {"value": "x", "min": 1, "max": 3})
+    _fail("contains_count", "xxxx", {"value": "x", "min": 1, "max": 3})
+    # Counting is case-sensitive and non-overlapping.
+    _ok("contains_count", "aaa", {"value": "aa", "exactly": 1})
+    _ok("contains_count", "Error error", {"value": "error", "exactly": 1})
+
+
+def test_contains_count_rejects_bad_arguments():
+    _fail("contains_count", "x", {"min": 1}, match="non-empty 'value'")
+    _fail("contains_count", "x", {"value": "", "min": 1}, match="non-empty 'value'")
+    _fail("contains_count", "x", {"value": "x"}, match="at least one of")
+    _fail(
+        "contains_count",
+        "x",
+        {"value": "x", "exactly": 1, "min": 1},
+        match="cannot be combined",
+    )
+    _fail("contains_count", "x", {"value": "x", "min": True}, match="non-negative")
+    _fail("contains_count", "x", {"value": "x", "max": 1.5}, match="non-negative")
+    _fail("contains_count", "x", {"value": "x", "exactly": -1}, match="non-negative")
+    _fail("contains_count", "x", "x", match="expects a mapping")
+
+
 def test_regex_and_invalid_regex():
     _ok("regex", "error: boom", r"error:\s+\w+")
     _fail("regex", "ok", r"^error", match="did not match")
@@ -88,6 +125,17 @@ def test_starts_and_ends_with():
     _fail("starts_with", "say hello", "hello")
     _ok("ends_with", "hello there  ", "there")
     _fail("ends_with", "there it is", "there")
+
+
+def test_line_bounds():
+    _ok("min_lines", "one\ntwo", 2)
+    _fail("min_lines", "one", 2, match="at least 2")
+    _ok("max_lines", "one\ntwo", 2)
+    _fail("max_lines", "one\ntwo\nthree", 2, match="at most 2")
+    _ok("max_lines", "", 0)
+    _fail("min_lines", "one", -1, match="non-negative")
+    _fail("max_lines", "one", True, match="non-negative")
+    _fail("min_lines", "one", 1.5, match="non-negative")
 
 
 def test_length_and_word_counts():
@@ -239,3 +287,35 @@ def test_json_path_uses_json_equality_not_python_boolean_equality():
     _fail('json_path', '{"flag": true}', {'path': 'flag', 'equals': 1}, match='expected 1, got True')
     _ok('json_path', '{"flag": 1.0}', {'path': 'flag', 'equals': 1})
     _ok('json_path', '{"user": {"id": 3}}', {'path': 'user', 'equals': {'id': 3}})
+
+
+def test_similar_to_pass_and_default_threshold():
+    _ok('similar_to', '  hello world!  ', {'text': 'hello world'})
+    _ok('similar_to', 'hello there', {'text': 'hello world', 'min_ratio': 0.5})
+
+
+def test_similar_to_fail_shows_ratio_and_preview():
+    _fail('similar_to', 'completely different', {'text': 'hello world'}, match='similarity ')
+    _fail('similar_to', 'completely different', {'text': 'hello world'}, match='completely different')
+
+
+def test_similar_to_invalid_input_and_min_ratio():
+    _fail('similar_to', 'hello', 'hello', match='similar_to expects a mapping')
+    _fail('similar_to', 'hello', {}, match='similar_to expects a mapping')
+    for bad_ratio in (-0.1, 1.1, '0.8', True, None):
+        _fail('similar_to', 'hello', {'text': 'hello', 'min_ratio': bad_ratio}, match='min_ratio must be a number between 0 and 1')
+
+
+def test_max_line_length():
+    _ok("max_line_length", "short\nlines", 72)
+    _ok("max_line_length", "exactly\n72", 7)
+    _fail(
+        "max_line_length",
+        "ok\ntoo long here",
+        5,
+        match="line 2 has 13 characters; expected at most 5",
+    )
+    _fail("max_line_length", "one", -1, match="non-negative")
+    _fail("max_line_length", "one", True, match="non-negative")
+    _fail("max_line_length", "one", 1.5, match="non-negative")
+    _fail("max_line_length", "one", "72", match="non-negative")
