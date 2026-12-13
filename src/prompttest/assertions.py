@@ -165,6 +165,72 @@ def _contains_any(output: str, value: Any) -> AssertionResult:
     )
 
 
+def _contains_count(output: str, value: Any) -> AssertionResult:
+    if not isinstance(value, dict):
+        return AssertionResult(
+            "contains_count",
+            False,
+            "contains_count expects a mapping like {value: '- ', min: 3}",
+        )
+    unknown = sorted(set(value) - {"value", "min", "max", "exactly"}, key=str)
+    if unknown:
+        shown = ", ".join(str(key) for key in unknown)
+        return AssertionResult(
+            "contains_count", False, f"contains_count got unknown key(s): {shown}"
+        )
+    needle = value.get("value")
+    if not isinstance(needle, str) or not needle:
+        return AssertionResult(
+            "contains_count", False, "contains_count expects a non-empty 'value' string"
+        )
+    bounds = {key: value[key] for key in ("min", "max", "exactly") if key in value}
+    if not bounds:
+        return AssertionResult(
+            "contains_count",
+            False,
+            "contains_count expects at least one of 'min', 'max' or 'exactly'",
+        )
+    if "exactly" in bounds and len(bounds) > 1:
+        return AssertionResult(
+            "contains_count",
+            False,
+            "contains_count 'exactly' cannot be combined with 'min' or 'max'",
+        )
+    for key, bound in bounds.items():
+        if isinstance(bound, bool) or not isinstance(bound, int) or bound < 0:
+            return AssertionResult(
+                "contains_count",
+                False,
+                f"contains_count '{key}' expects a non-negative integer",
+            )
+    if "min" in bounds and "max" in bounds and bounds["min"] > bounds["max"]:
+        return AssertionResult(
+            "contains_count", False, "contains_count 'min' must not exceed 'max'"
+        )
+    count = output.count(needle)
+    if "exactly" in bounds:
+        expected = f"exactly {bounds['exactly']}"
+        passed = count == bounds["exactly"]
+    elif "min" in bounds and "max" in bounds:
+        expected = f"between {bounds['min']} and {bounds['max']}"
+        passed = bounds["min"] <= count <= bounds["max"]
+    elif "min" in bounds:
+        expected = f"at least {bounds['min']}"
+        passed = count >= bounds["min"]
+    else:
+        expected = f"at most {bounds['max']}"
+        passed = count <= bounds["max"]
+    if passed:
+        return AssertionResult(
+            "contains_count", True, f"found {needle!r} {count} time(s)"
+        )
+    return AssertionResult(
+        "contains_count",
+        False,
+        f"expected {needle!r} {expected} time(s), found {count}",
+    )
+
+
 def _regex(output: str, value: Any) -> AssertionResult:
     pattern = _as_str(value)
     try:
@@ -691,6 +757,7 @@ _ASSERTIONS: dict[str, Callable[[str, Any], AssertionResult]] = {
     "not_contains": _not_contains,
     "contains_all": _contains_all,
     "contains_any": _contains_any,
+    "contains_count": _contains_count,
     "regex": _regex,
     "not_regex": _not_regex,
     "equals": _equals,
