@@ -235,6 +235,7 @@ Each item in `expect` is a mapping of assertion name to value. You can put sever
 | `not_contains` | the string does not appear |
 | `contains_all` | every string in the list appears |
 | `contains_any` | at least one string in the list appears |
+| `contains_count` | substring count within bounds, e.g. `contains_count: {value: "- ", min: 3}` (also `max` / `exactly`) |
 | `regex` | the pattern matches (multiline) |
 | `not_regex` | the pattern does not match (multiline) |
 | `equals` | the output equals the value, ignoring leading and trailing whitespace |
