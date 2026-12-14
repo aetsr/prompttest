@@ -497,6 +497,23 @@ def _one_of(output: str, value: Any) -> AssertionResult:
     )
 
 
+def _not_one_of(output: str, value: Any) -> AssertionResult:
+    if not isinstance(value, list) or not value:
+        return AssertionResult("not_one_of", False, "not_one_of expects a non-empty list")
+    actual = output.strip()
+    options = [_as_str(item) for item in value]
+    if actual in options:
+        shown = ", ".join(repr(item) for item in options)
+        return AssertionResult(
+            "not_one_of",
+            False,
+            f"expected output not to be one of {shown}, got {actual!r}",
+        )
+    return AssertionResult(
+        "not_one_of", True, f"output {actual!r} was not in the forbidden list"
+    )
+
+
 def _strip_json_candidate(output: str) -> str:
     text = output.strip()
     match = _FENCED_JSON.match(text)
@@ -821,6 +838,7 @@ _ASSERTIONS: dict[str, Callable[[str, Any], AssertionResult]] = {
     "max_line_length": _max_line_length,
     "not_empty": _not_empty,
     "one_of": _one_of,
+    "not_one_of": _not_one_of,
     "is_json": _is_json,
     "is_yaml": _is_yaml,
     "json_has": _json_has,
