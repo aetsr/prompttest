@@ -157,6 +157,14 @@ def test_not_empty_and_one_of():
     _fail("one_of", "other", ["bug", "feature"], match="one of")
 
 
+def test_not_one_of():
+    _ok("not_one_of", "feature", ["bug", "question"])
+    _ok("not_one_of", " other ", ["bug", "feature"])
+    _fail("not_one_of", " bug ", ["bug", "feature"], match="not to be one of")
+    _fail("not_one_of", "x", "bug", match="non-empty list")
+    _fail("not_one_of", "x", [], match="non-empty list")
+
+
 def test_is_json_and_fenced_json():
     _ok("is_json", '{"a": 1}', True)
     _ok("is_json", "```json\n{\"a\": 1}\n```", True)
